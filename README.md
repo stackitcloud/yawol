@@ -55,14 +55,15 @@ You can run this terraform code with the `Earthly` step `+build-packer-environme
 To connect the OpenStack network with the internet, a floating IP is needed. You can specify the floating IP network with the `Earthly` argument `FLOATING_NETWORK_NAME` (default is `floating-net`).
 
 ```shell
-earthly +build-packer-environment \
-   --OS_AUTH_URL="$OS_AUTH_URL" \
-   --OS_PROJECT_ID="$OS_PROJECT_ID" \
-   --OS_PROJECT_NAME="$OS_PROJECT_NAME" \
-   --OS_USER_DOMAIN_NAME="$OS_USER_DOMAIN_NAME" \
-   --OS_PASSWORD="$OS_PASSWORD" \
-   --OS_USERNAME="$OS_USERNAME" \
-   --OS_REGION_NAME="$OS_REGION_NAME"
+earthly \
+   --secret OS_AUTH_URL \
+   --secret OS_PROJECT_ID \
+   --secret OS_PROJECT_NAME \
+   --secret OS_USER_DOMAIN_NAME \
+   --secret OS_PASSWORD \
+   --secret OS_USERNAME \
+   --secret OS_REGION_NAME \
+   +build-packer-environment
 #  --OS_CACERT="$OS_CACERT" # optional, should be the full CA bundle, not a file path
 #  --FLOATING_NETWORK_NAME=floating-net
 ```
@@ -72,14 +73,15 @@ earthly +build-packer-environment \
 To clean up the resources the `Earthly` step `+destroy-packer-environment` can be used.
 
 ```shell
-earthly +destroy-packer-environment \
-   --OS_AUTH_URL="$OS_AUTH_URL" \
-   --OS_PROJECT_ID="$OS_PROJECT_ID" \
-   --OS_PROJECT_NAME="$OS_PROJECT_NAME" \
-   --OS_USER_DOMAIN_NAME="$OS_USER_DOMAIN_NAME" \
-   --OS_PASSWORD="$OS_PASSWORD" \
-   --OS_USERNAME="$OS_USERNAME" \
-   --OS_REGION_NAME="$OS_REGION_NAME"
+earthly \
+   --secret OS_AUTH_URL \
+   --secret OS_PROJECT_ID \
+   --secret OS_PROJECT_NAME \
+   --secret OS_USER_DOMAIN_NAME \
+   --secret OS_PASSWORD \
+   --secret OS_USERNAME \
+   --secret OS_REGION_NAME \
+   +destroy-packer-environment
 #  --OS_CACERT="$OS_CACERT" # optional, should be the full CA bundle, not a file path
 #  --FLOATING_NETWORK_NAME=floating-net
 ```
@@ -104,19 +106,20 @@ earthly +validate-yawollet-image
 ```
 
 ```shell
-earthly --platform=linux/amd64 +build-yawollet-image \
+earthly --platform=linux/amd64 \
+   --secret OS_AUTH_URL \
+   --secret OS_PROJECT_ID \
+   --secret OS_PROJECT_NAME \
+   --secret OS_USER_DOMAIN_NAME \
+   --secret OS_PASSWORD \
+   --secret OS_USERNAME \
+   --secret OS_REGION_NAME \
+   +build-yawollet-image \
    --OS_NETWORK_ID="$OS_NETWORK_ID" \
    --OS_FLOATING_NETWORK_ID="$OS_FLOATING_NETWORK_ID" \
    --OS_SECURITY_GROUP_ID="$OS_SECURITY_GROUP_ID" \
    --OS_SOURCE_IMAGE="$OS_SOURCE_IMAGE" \
-   --IMAGE_VISIBILITY="$IMAGE_VISIBILITY" \
-   --OS_AUTH_URL="$OS_AUTH_URL" \
-   --OS_PROJECT_ID="$OS_PROJECT_ID" \
-   --OS_PROJECT_NAME="$OS_PROJECT_NAME" \
-   --OS_USER_DOMAIN_NAME="$OS_USER_DOMAIN_NAME" \
-   --OS_PASSWORD="$OS_PASSWORD" \
-   --OS_USERNAME="$OS_USERNAME" \
-   --OS_REGION_NAME="$OS_REGION_NAME"
+   --IMAGE_VISIBILITY="$IMAGE_VISIBILITY"
 #  --OS_CACERT="$OS_CACERT" # optional, should be the full CA bundle, not a file path
 #  --MACHINE_FLAVOR=c2i.2
 #  --VOLUME_TYPE=storage_premium_perf6

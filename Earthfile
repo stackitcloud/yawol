@@ -97,6 +97,7 @@ validate-yawollet-image:
       -var 'image_visibility=private' \
       image/alpine-yawol.pkr.hcl
 
+# Pass as secret: OS_AUTH_URL OS_PROJECT_ID OS_PROJECT_NAME OS_USER_DOMAIN_NAME OS_PASSWORD OS_USERNAME OS_REGION_NAME
 build-yawollet-image:
     FROM +packer
 
@@ -112,14 +113,6 @@ build-yawollet-image:
     ARG --required OS_FLOATING_NETWORK_ID
     ARG --required OS_SECURITY_GROUP_ID
 
-    ARG --required OS_AUTH_URL
-    ARG --required OS_PROJECT_ID
-    ARG --required OS_PROJECT_NAME
-    ARG --required OS_USER_DOMAIN_NAME
-    ARG --required OS_PASSWORD
-    ARG --required OS_USERNAME
-    ARG --required OS_REGION_NAME
-
     ARG OS_CACERT
     # packer doesn't accept a raw CA bundle in OS_CACERT so we need to write it to a file
     IF [ -n "$OS_CACERT" ]
@@ -134,7 +127,15 @@ build-yawollet-image:
 
     COPY image image
 
-    RUN packer build \
+    RUN \
+      --secret OS_AUTH_URL \
+      --secret OS_PROJECT_ID \
+      --secret OS_PROJECT_NAME \
+      --secret OS_USER_DOMAIN_NAME \
+      --secret OS_PASSWORD \
+      --secret OS_USERNAME \
+      --secret OS_REGION_NAME \
+      packer build \
       -var "source_image=$OS_SOURCE_IMAGE" \
       -var "image_version=$(cat VERSION)" \
       -var "image_tags=[\"$(cat VERSION)\", \"yawol\"]" \
@@ -147,19 +148,11 @@ build-yawollet-image:
       -var "image_visibility=$IMAGE_VISIBILITY" \
       image/alpine-yawol.pkr.hcl
 
+# Pass as secret: OS_AUTH_URL OS_PROJECT_ID OS_PROJECT_NAME OS_USER_DOMAIN_NAME OS_PASSWORD OS_USERNAME OS_REGION_NAME
 build-packer-environment:
     FROM +terraform
 
     ARG FLOATING_NETWORK_NAME=floating-net
-
-    ARG --required OS_AUTH_URL
-    ARG --required OS_PROJECT_ID
-    ARG --required OS_PROJECT_NAME
-    ARG --required OS_USER_DOMAIN_NAME
-    ARG --required OS_PASSWORD
-    ARG --required OS_USERNAME
-    ARG --required OS_REGION_NAME
-
     ARG OS_CACERT
 
     COPY --dir hack/packer-infrastructure .
@@ -167,24 +160,25 @@ build-packer-environment:
     WORKDIR /packer-infrastructure
 
     RUN terraform init
-    RUN terraform apply \
+    RUN \
+      --secret OS_AUTH_URL \
+      --secret OS_PROJECT_ID \
+      --secret OS_PROJECT_NAME \
+      --secret OS_USER_DOMAIN_NAME \
+      --secret OS_PASSWORD \
+      --secret OS_USERNAME \
+      --secret OS_REGION_NAME \
+      terraform apply \
       -var "floating_ip_network_name=$FLOATING_NETWORK_NAME" \
       -auto-approve
 
     SAVE ARTIFACT /packer-infrastructure/terraform.tfstate AS LOCAL hack/packer-infrastructure/terraform.tfstate
 
+# Pass as secret: OS_AUTH_URL OS_PROJECT_ID OS_PROJECT_NAME OS_USER_DOMAIN_NAME OS_PASSWORD OS_USERNAME OS_REGION_NAME
 destroy-packer-environment:
     FROM +terraform
 
     ARG FLOATING_NETWORK_NAME=floating-net
-
-    ARG --required OS_AUTH_URL
-    ARG --required OS_PROJECT_ID
-    ARG --required OS_PROJECT_NAME
-    ARG --required OS_USER_DOMAIN_NAME
-    ARG --required OS_PASSWORD
-    ARG --required OS_USERNAME
-    ARG --required OS_REGION_NAME
     ARG OS_CACERT
 
     COPY --dir hack/packer-infrastructure .
@@ -192,7 +186,15 @@ destroy-packer-environment:
     WORKDIR /packer-infrastructure
 
     RUN terraform init
-    RUN terraform destroy \
+    RUN \
+      --secret OS_AUTH_URL \
+      --secret OS_PROJECT_ID \
+      --secret OS_PROJECT_NAME \
+      --secret OS_USER_DOMAIN_NAME \
+      --secret OS_PASSWORD \
+      --secret OS_USERNAME \
+      --secret OS_REGION_NAME \
+      terraform destroy \
       -var "floating_ip_network_name=$FLOATING_NETWORK_NAME" \
       -auto-approve
 
