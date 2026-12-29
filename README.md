@@ -304,6 +304,13 @@ metadata:
     yawol.stackit.cloud/additionalNetworks: "OS-networkID1,OS-networkID2"
 ```
 
+You can also trigger a rolling replacement of all `LoadBalancerMachines` for a `LoadBalancer` resource directly by setting or updating the `yawol.stackit.cloud/restartedAt` annotation on the `LoadBalancer`:
+
+```shell
+kubectl -n <namespace> annotate loadbalancer <name> \
+  yawol.stackit.cloud/restartedAt="$(date -u +%FT%TZ)" --overwrite
+```
+
 To create a first LoadBalancer you can create a nginx deployment with a `Service` of type `LoadBalancer`:
 
 ```shell

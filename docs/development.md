@@ -220,6 +220,17 @@ SSH public key. The SSH key has to be an RSA key and must **not** include a comm
 
 > After you are done please remove the VMs, because yawol will **not** disable SSH again.
 
+## Rolling LoadBalancerMachines
+
+To trigger a rolling replacement of all `LoadBalancerMachines` belonging to a `LoadBalancer` without changing its spec, set or update the `yawol.stackit.cloud/restartedAt` annotation on the `LoadBalancer` resource (e.g., to the current timestamp):
+
+```shell
+kubectl -n <namespace> annotate loadbalancer <name> \
+  yawol.stackit.cloud/restartedAt="$(date -u +%FT%TZ)" --overwrite
+```
+
+Changing this annotation updates the `LoadBalancerSet` hash, causing `yawol-controller` to create a new `LoadBalancerSet`, fail over `keepalived` to the new machines, and scale down the old `LoadBalancerSet` after the grace period.
+
 
 ## Image Build
 

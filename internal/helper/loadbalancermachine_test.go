@@ -346,6 +346,9 @@ var _ = DescribeTable("GetHashForLoadBalancerMachineSet",
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "test",
 			Namespace: "testspace",
+			Annotations: map[string]string{
+				yawolv1beta1.LoadBalancerRestartedAt: "",
+			},
 		},
 		Spec: yawolv1beta1.LoadBalancerSpec{
 			DebugSettings: yawolv1beta1.LoadBalancerDebugSettings{
@@ -369,3 +372,30 @@ var _ = DescribeTable("GetHashForLoadBalancerMachineSet",
 		},
 	}, "5h3dhrkdncr5csa7"),
 )
+
+var _ = Describe("GetHashForLoadBalancerMachineSet restartedAt annotation", func() {
+	It("should change hash when restartedAt annotation is set or updated", func() {
+		lb := &yawolv1beta1.LoadBalancer{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "test",
+				Namespace: "testspace",
+			},
+		}
+
+		baseHash, err := GetHashForLoadBalancerMachineSet(lb)
+		Expect(err).ToNot(HaveOccurred())
+
+		lb.Annotations = map[string]string{
+			yawolv1beta1.LoadBalancerRestartedAt: "2026-12-29T12:00:00Z",
+		}
+		firstRestartHash, err := GetHashForLoadBalancerMachineSet(lb)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(firstRestartHash).ToNot(Equal(baseHash))
+
+		lb.Annotations[yawolv1beta1.LoadBalancerRestartedAt] = "2026-12-29T12:05:00Z"
+		secondRestartHash, err := GetHashForLoadBalancerMachineSet(lb)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(secondRestartHash).ToNot(Equal(baseHash))
+		Expect(secondRestartHash).ToNot(Equal(firstRestartHash))
+	})
+})

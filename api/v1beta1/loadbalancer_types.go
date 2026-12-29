@@ -83,6 +83,8 @@ const (
 	// LoadBalancerKeepSecurityGroup indicates the controller to not delete the security group on lb deletion.
 	// When set to 'true' deleting the annotated loadbalancer will orphan the security group.
 	LoadBalancerKeepSecurityGroup = "yawol.stackit.cloud/keepSecurityGroup"
+	// LoadBalancerRestartedAt triggers a rolling replacement of LoadBalancerMachines when changed.
+	LoadBalancerRestartedAt = "yawol.stackit.cloud/restartedAt"
 )
 
 // +kubebuilder:object:root=true

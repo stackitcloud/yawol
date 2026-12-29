@@ -62,7 +62,7 @@ func GetHashForLoadBalancerMachineSet(lb *yawolv1beta1.LoadBalancer) (string, er
 		serverGroupName = *lb.Status.ServerGroupName
 	}
 
-	return HashData(map[string]interface{}{
+	data := map[string]interface{}{
 		"loadBalancerMachineSpec": yawolv1beta1.LoadBalancerMachineSpec{
 			Infrastructure: lb.Spec.Infrastructure,
 			PortID:         portID,
@@ -75,7 +75,12 @@ func GetHashForLoadBalancerMachineSet(lb *yawolv1beta1.LoadBalancer) (string, er
 		"logForward":        lb.Spec.Options.LogForward,
 		"debugSettings":     lb.Spec.DebugSettings,
 		"serverGroupPolicy": lb.Spec.Options.ServerGroupPolicy,
-	})
+	}
+	if restartedAt := lb.Annotations[yawolv1beta1.LoadBalancerRestartedAt]; restartedAt != "" {
+		data["restartedAt"] = restartedAt
+	}
+
+	return HashData(data)
 }
 
 func ParseLoadBalancerMachineMetrics(
