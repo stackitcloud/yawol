@@ -1033,7 +1033,7 @@ func (r *Reconciler) reconcileLoadBalancerSet(
 	log.Info("Current LoadBalancerSet is ready")
 
 	// check if in current loadbalancerset is a keepalived master
-	if ok, requeueAfter := helper.LBSetHasKeepalivedMaster(currentSet); !ok {
+	if ok, requeueAfter := helper.LBSetHasKeepalivedMaster(currentSet, helper.AcceptBackupTrafficEnabled(lb)); !ok {
 		// the helper only returns true if the LBSet has the master for some
 		// time, so we want to requeue more frequently to catch that.
 		if requeueAfter > 5*time.Minute {

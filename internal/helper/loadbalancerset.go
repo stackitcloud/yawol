@@ -76,19 +76,28 @@ func ScaleDownOldLoadBalancerSets(
 	return nil
 }
 
-// KeepalivedMasterGracePeriod is the duration a LoadBalancerSet must hold the keepalived master
-// before old LoadBalancerSets are scaled down, allowing stale IaaS ARP/MAC entries to converge
-// while backup LoadBalancerMachines continue accepting traffic.
-const KeepalivedMasterGracePeriod = 5 * time.Minute
+const (
+	// DefaultKeepalivedMasterGracePeriod is the default duration a LoadBalancerSet must hold
+	// the keepalived master before old LoadBalancerSets are scaled down.
+	DefaultKeepalivedMasterGracePeriod = 2 * time.Minute
+	// BackupTrafficKeepalivedMasterGracePeriod is the extended grace period used when
+	// yawol.stackit.cloud/acceptBackupTraffic is enabled, allowing stale IaaS ARP/MAC entries
+	// to converge while backup LoadBalancerMachines continue accepting traffic.
+	BackupTrafficKeepalivedMasterGracePeriod = 5 * time.Minute
+)
 
 // LBSetHasKeepalivedMaster returns true if one of the following conditions are met:
-// - if the keepalived condition on set is ready for more than 5 min
+// - if the keepalived condition on set is ready for more than 2 min (or 5 min when acceptBackupTraffic is true)
 // - keepalived condition is not ready for more than 10 min (to make sure this does not block updates)
 // - no keepalived condition is in lbs but lbs is older than 15 min (to make sure this does not block updates)
 // When `false` is returned, the second return parameter can be used to requeue again,
 // once the condition that caused the "false" state to be ignored.
-func LBSetHasKeepalivedMaster(set *yawolv1beta1.LoadBalancerSet) (bool, time.Duration) {
+func LBSetHasKeepalivedMaster(set *yawolv1beta1.LoadBalancerSet, acceptBackupTraffic bool) (bool, time.Duration) {
 	now := time.Now()
+	gracePeriod := DefaultKeepalivedMasterGracePeriod
+	if acceptBackupTraffic {
+		gracePeriod = BackupTrafficKeepalivedMasterGracePeriod
+	}
 
 	considerTrueAfter := set.CreationTimestamp.Add(15 * time.Minute)
 	for _, condition := range set.Status.Conditions {
@@ -96,7 +105,7 @@ func LBSetHasKeepalivedMaster(set *yawolv1beta1.LoadBalancerSet) (bool, time.Dur
 			continue
 		}
 		if condition.Status == metav1.ConditionTrue {
-			considerTrueAfter = condition.LastTransitionTime.Add(KeepalivedMasterGracePeriod)
+			considerTrueAfter = condition.LastTransitionTime.Add(gracePeriod)
 			break
 		}
 		considerTrueAfter = condition.LastTransitionTime.Add(10 * time.Minute)

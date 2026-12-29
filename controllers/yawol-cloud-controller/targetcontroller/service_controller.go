@@ -123,6 +123,13 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		return ctrl.Result{RequeueAfter: 1 * time.Second}, err
 	}
 
+	if val, ok := svc.Annotations[yawolv1beta1.ServiceAcceptBackupTraffic]; ok &&
+		loadBalancer.ObjectMeta.Annotations[yawolv1beta1.LoadBalancerAcceptBackupTraffic] != val {
+		if err := r.addAnnotation(ctx, loadBalancer, yawolv1beta1.LoadBalancerAcceptBackupTraffic, val); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
+
 	// if port specs differ, patch svc => lb
 	err = r.reconcilePorts(ctx, loadBalancer, svc)
 	if err != nil {
@@ -179,13 +186,17 @@ func (r *ServiceReconciler) createLoadBalancer(
 	hash := sha256.Sum256([]byte(*infraConfig.Namespace + "." + namespacedName.Namespace + "--" + namespacedName.Name))
 	hashstring := strings.ToLower(base32.StdEncoding.EncodeToString(hash[:]))[:16]
 	lbNN := getLoadBalancerNamespacedName(&infraConfig, svc)
+	annotations := map[string]string{
+		ServiceAnnotation: namespacedName.String(),
+	}
+	if val, ok := svc.Annotations[yawolv1beta1.ServiceAcceptBackupTraffic]; ok {
+		annotations[yawolv1beta1.LoadBalancerAcceptBackupTraffic] = val
+	}
 	loadBalancer := yawolv1beta1.LoadBalancer{
 		ObjectMeta: v1.ObjectMeta{
-			Namespace: lbNN.Namespace,
-			Name:      lbNN.Name,
-			Annotations: map[string]string{
-				ServiceAnnotation: namespacedName.String(),
-			},
+			Namespace:   lbNN.Namespace,
+			Name:        lbNN.Name,
+			Annotations: annotations,
 		},
 		Spec: yawolv1beta1.LoadBalancerSpec{
 			Replicas: helper.GetReplicasFromService(svc),

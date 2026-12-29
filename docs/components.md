@@ -169,6 +169,6 @@ To avoid dropping those packets after `keepalived` removes `<vip>/32` from `eth0
 2. **ARP suppression (`net.ipv4.conf.all.arp_ignore=1`, `net.ipv4.conf.all.arp_announce=2`):**
    - `arp_ignore=1` ensures `eth0` only replies to ARP requests if `<vip>` is configured on `eth0` itself — so the `MASTER` answers ARP normally while a `BACKUP` (which only has `<vip>` on `lo`) stays silent and does not interfere with the new `MASTER`.
    - `arp_announce=2` ensures outgoing ARP requests on `eth0` always use `eth0`'s primary IP rather than `<vip>` from `lo`.
-3. **Extended grace period:** The `loadbalancer-controller` waits 5 minutes after the new `LoadBalancerSet` acquires the `keepalived` master before scaling down the old set.
+3. **Extended grace period:** The `loadbalancer-controller` waits 5 minutes (instead of the default 2 minutes) after the new `LoadBalancerSet` acquires the `keepalived` master before scaling down the old set.
 
-This configuration is applied via `cloud-init` (`/etc/local.d/yawol-vip.start`) rather than baked into the VM image.
+This behavior is opt-in and disabled by default. Enable it by setting `yawol.stackit.cloud/acceptBackupTraffic: "true"` on either the `Service` or the `LoadBalancer` resource. Toggling the annotation changes the `LoadBalancerSet` hash and rolls the `LoadBalancerMachines` so `cloud-init` applies `/etc/local.d/yawol-vip.start` without requiring a VM image rebuild.

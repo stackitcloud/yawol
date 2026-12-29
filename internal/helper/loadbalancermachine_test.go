@@ -95,11 +95,47 @@ scrape_configs:
 	})
 
 	Describe("GenerateUserData", func() {
-		It("should render loopback VIP and ARP sysctl script before starting keepalived", func() {
+		It("should not render loopback VIP script by default", func() {
 			lb := &yawolv1beta1.LoadBalancer{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-lb",
 					Namespace: "default",
+				},
+			}
+			lbm := &yawolv1beta1.LoadBalancerMachine{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-lbm",
+					Namespace: "default",
+				},
+			}
+
+			userData, err := GenerateUserData("kubeconfig-data", lb, lbm, "10.0.0.42", 30, nil, nil)
+			Expect(err).ToNot(HaveOccurred())
+
+			var cloudConfig struct {
+				WriteFiles []struct {
+					Path string `yaml:"path"`
+				} `yaml:"write_files"`
+				RunCmd [][]string `yaml:"runcmd"`
+			}
+			Expect(yaml.Unmarshal([]byte(userData), &cloudConfig)).To(Succeed())
+
+			for _, f := range cloudConfig.WriteFiles {
+				Expect(f.Path).ToNot(Equal("/etc/local.d/yawol-vip.start"))
+			}
+			for _, cmd := range cloudConfig.RunCmd {
+				Expect(strings.Join(cmd, " ")).ToNot(Equal("/etc/local.d/yawol-vip.start"))
+			}
+		})
+
+		It("should render loopback VIP and ARP sysctl script before starting keepalived when acceptBackupTraffic is enabled", func() {
+			lb := &yawolv1beta1.LoadBalancer{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-lb",
+					Namespace: "default",
+					Annotations: map[string]string{
+						yawolv1beta1.LoadBalancerAcceptBackupTraffic: "true",
+					},
 				},
 			}
 			lbm := &yawolv1beta1.LoadBalancerMachine{
@@ -465,5 +501,31 @@ var _ = Describe("GetHashForLoadBalancerMachineSet restartedAt annotation", func
 		Expect(err).ToNot(HaveOccurred())
 		Expect(secondRestartHash).ToNot(Equal(baseHash))
 		Expect(secondRestartHash).ToNot(Equal(firstRestartHash))
+	})
+})
+
+var _ = Describe("GetHashForLoadBalancerMachineSet acceptBackupTraffic annotation", func() {
+	It("should keep hash unchanged when disabled and change hash when enabled", func() {
+		lb := &yawolv1beta1.LoadBalancer{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "test",
+				Namespace: "testspace",
+			},
+		}
+
+		baseHash, err := GetHashForLoadBalancerMachineSet(lb)
+		Expect(err).ToNot(HaveOccurred())
+
+		lb.Annotations = map[string]string{
+			yawolv1beta1.LoadBalancerAcceptBackupTraffic: "false",
+		}
+		disabledHash, err := GetHashForLoadBalancerMachineSet(lb)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(disabledHash).To(Equal(baseHash))
+
+		lb.Annotations[yawolv1beta1.LoadBalancerAcceptBackupTraffic] = "true"
+		enabledHash, err := GetHashForLoadBalancerMachineSet(lb)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(enabledHash).ToNot(Equal(baseHash))
 	})
 })

@@ -428,7 +428,7 @@ var _ = Describe("loadbalancer controller", Serial, Ordered, func() {
 				{
 					Type:               helper.HasKeepalivedMaster,
 					Status:             metav1.ConditionTrue,
-					LastTransitionTime: metav1.Time{Time: metav1.Now().Add(-301 * time.Second)},
+					LastTransitionTime: metav1.Time{Time: metav1.Now().Add(-120 * time.Second)},
 					Reason:             "ready",
 					Message:            "ready",
 				},

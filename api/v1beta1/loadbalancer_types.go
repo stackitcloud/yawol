@@ -62,6 +62,9 @@ const (
 	ServiceServerGroupPolicy = "yawol.stackit.cloud/serverGroupPolicy"
 	// ServiceAdditionalNetworks adds additional openstack networks for the loadbalancer (comma separated list)
 	ServiceAdditionalNetworks = "yawol.stackit.cloud/additionalNetworks"
+	// ServiceAcceptBackupTraffic enables accepting traffic on backup LoadBalancerMachines via loopback VIP
+	// and extends the keepalived master scale-down grace period to 5 minutes.
+	ServiceAcceptBackupTraffic = "yawol.stackit.cloud/acceptBackupTraffic"
 )
 
 // Annotation for settings in lb object
@@ -85,6 +88,9 @@ const (
 	LoadBalancerKeepSecurityGroup = "yawol.stackit.cloud/keepSecurityGroup"
 	// LoadBalancerRestartedAt triggers a rolling replacement of LoadBalancerMachines when changed.
 	LoadBalancerRestartedAt = "yawol.stackit.cloud/restartedAt"
+	// LoadBalancerAcceptBackupTraffic enables accepting traffic on backup LoadBalancerMachines via loopback VIP
+	// and extends the keepalived master scale-down grace period to 5 minutes.
+	LoadBalancerAcceptBackupTraffic = "yawol.stackit.cloud/acceptBackupTraffic"
 )
 
 // +kubebuilder:object:root=true

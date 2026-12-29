@@ -302,6 +302,10 @@ metadata:
     yawol.stackit.cloud/serverGroupPolicy: anti-affinity
     # Defines additional openstack networks for the loadbalancer (comma separated list).
     yawol.stackit.cloud/additionalNetworks: "OS-networkID1,OS-networkID2"
+    # Accept traffic on backup LoadBalancerMachines via loopback VIP during keepalived failover
+    # and extend the old LoadBalancerSet scale-down grace period from 2 to 5 minutes.
+    # Can also be set directly on the LoadBalancer resource.
+    yawol.stackit.cloud/acceptBackupTraffic: "false"
 ```
 
 You can also trigger a rolling replacement of all `LoadBalancerMachines` for a `LoadBalancer` resource directly by setting or updating the `yawol.stackit.cloud/restartedAt` annotation on the `LoadBalancer`:

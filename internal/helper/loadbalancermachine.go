@@ -51,6 +51,16 @@ func LoadBalancerMachineOpenstackReconcileIsNeeded(lbm *yawolv1beta1.LoadBalance
 	return false
 }
 
+// AcceptBackupTrafficEnabled returns true if the LoadBalancer is annotated to accept
+// traffic on backup LoadBalancerMachines via a loopback VIP.
+func AcceptBackupTrafficEnabled(lb *yawolv1beta1.LoadBalancer) bool {
+	if lb == nil {
+		return false
+	}
+	enabled, _ := strconv.ParseBool(lb.Annotations[yawolv1beta1.LoadBalancerAcceptBackupTraffic])
+	return enabled
+}
+
 func GetHashForLoadBalancerMachineSet(lb *yawolv1beta1.LoadBalancer) (string, error) {
 	var portID string
 	if lb.Status.PortID != nil {
@@ -78,6 +88,9 @@ func GetHashForLoadBalancerMachineSet(lb *yawolv1beta1.LoadBalancer) (string, er
 	}
 	if restartedAt := lb.Annotations[yawolv1beta1.LoadBalancerRestartedAt]; restartedAt != "" {
 		data["restartedAt"] = restartedAt
+	}
+	if AcceptBackupTrafficEnabled(lb) {
+		data["acceptBackupTraffic"] = true
 	}
 
 	return HashData(data)
@@ -286,7 +299,20 @@ func GenerateUserData(
 	kubeconfigBase64 := base64.StdEncoding.EncodeToString([]byte(kubeconfig))
 	keepalivedConfigBase64 := base64.StdEncoding.EncodeToString([]byte(generateKeepalivedConfig(vip)))
 	yawolletHealthCheckScriptBase64 := base64.StdEncoding.EncodeToString([]byte(generateYawolletHealthCheckScript(probeAddress)))
-	loopbackVIPScriptBase64 := base64.StdEncoding.EncodeToString([]byte(generateLoopbackVIPScript(vip)))
+
+	var loopbackVIPWriteFile, loopbackVIPRunCmd string
+	if AcceptBackupTrafficEnabled(loadbalancer) {
+		loopbackVIPScriptBase64 := base64.StdEncoding.EncodeToString([]byte(generateLoopbackVIPScript(vip)))
+		loopbackVIPWriteFile = `- encoding: b64
+  content: ` + loopbackVIPScriptBase64 + `
+  owner: root:root
+  path: /etc/local.d/yawol-vip.start
+  permissions: '0755'
+`
+		loopbackVIPRunCmd = `  - [ /etc/local.d/yawol-vip.start ]
+  - [ /sbin/rc-update, add, local, default ]
+`
+	}
 
 	promtailConfig := "disabled"
 	promtailOpenRC := openRCDel
@@ -346,12 +372,7 @@ write_files:
   owner: yawol:yawol
   path: /etc/yawol/kubeconfig
   permissions: '0600'
-- encoding: b64
-  content: ` + loopbackVIPScriptBase64 + `
-  owner: root:root
-  path: /etc/local.d/yawol-vip.start
-  permissions: '0755'
-- encoding: b64
+` + loopbackVIPWriteFile + `- encoding: b64
   content: ` + keepalivedConfigBase64 + `
   owner: root:root
   path: /etc/keepalived/keepalived.conf
@@ -375,9 +396,7 @@ runcmd:
   - [ /sbin/rc-update, ` + promtailOpenRC + `, promtail, default ]
   - [ /sbin/rc-service, sshd, ` + sshOpenRCState + ` ]
   - [ /sbin/rc-update, ` + sshOpenRC + `, sshd, default ]
-  - [ /etc/local.d/yawol-vip.start ]
-  - [ /sbin/rc-update, add, local, default ]
-  - [ /sbin/rc-service, keepalived, restart ]
+` + loopbackVIPRunCmd + `  - [ /sbin/rc-service, keepalived, restart ]
   - [ /sbin/rc-service, envoy, restart ]
   - [ /sbin/rc-service, yawollet, restart ]
 `, nil
