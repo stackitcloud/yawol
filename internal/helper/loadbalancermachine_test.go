@@ -1,10 +1,13 @@
 package helper
 
 import (
+	"encoding/base64"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"gopkg.in/yaml.v3"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
@@ -88,6 +91,71 @@ scrape_configs:
           `
 				Expect(config).To(Equal(expected))
 			})
+		})
+	})
+
+	Describe("GenerateUserData", func() {
+		It("should render loopback VIP and ARP sysctl script before starting keepalived", func() {
+			lb := &yawolv1beta1.LoadBalancer{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-lb",
+					Namespace: "default",
+				},
+			}
+			lbm := &yawolv1beta1.LoadBalancerMachine{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-lbm",
+					Namespace: "default",
+				},
+			}
+
+			userData, err := GenerateUserData("kubeconfig-data", lb, lbm, "10.0.0.42", 30, nil, nil)
+			Expect(err).ToNot(HaveOccurred())
+
+			var cloudConfig struct {
+				WriteFiles []struct {
+					Encoding    string `yaml:"encoding"`
+					Content     string `yaml:"content"`
+					Owner       string `yaml:"owner"`
+					Path        string `yaml:"path"`
+					Permissions string `yaml:"permissions"`
+				} `yaml:"write_files"`
+				RunCmd [][]string `yaml:"runcmd"`
+			}
+			Expect(yaml.Unmarshal([]byte(userData), &cloudConfig)).To(Succeed())
+
+			filesByPath := map[string]string{}
+			for _, f := range cloudConfig.WriteFiles {
+				if f.Encoding == "b64" {
+					decoded, decodeErr := base64.StdEncoding.DecodeString(f.Content)
+					Expect(decodeErr).ToNot(HaveOccurred())
+					filesByPath[f.Path] = string(decoded)
+				} else {
+					filesByPath[f.Path] = f.Content
+				}
+			}
+
+			Expect(filesByPath).To(HaveKey("/etc/local.d/yawol-vip.start"))
+			vipScript := filesByPath["/etc/local.d/yawol-vip.start"]
+			Expect(vipScript).To(ContainSubstring("/sbin/sysctl -w net.ipv4.conf.all.arp_ignore=1 net.ipv4.conf.all.arp_announce=2"))
+			Expect(vipScript).To(ContainSubstring("/sbin/ip addr add 10.0.0.42/32 dev lo scope host"))
+			Expect(strings.Index(vipScript, "sysctl")).To(BeNumerically("<", strings.Index(vipScript, "ip addr add")))
+
+			var vipCmdIdx, localEnableIdx, keepalivedIdx = -1, -1, -1
+			for i, cmd := range cloudConfig.RunCmd {
+				joined := strings.Join(cmd, " ")
+				switch joined {
+				case "/etc/local.d/yawol-vip.start":
+					vipCmdIdx = i
+				case "/sbin/rc-update add local default":
+					localEnableIdx = i
+				case "/sbin/rc-service keepalived restart":
+					keepalivedIdx = i
+				}
+			}
+			Expect(vipCmdIdx).To(BeNumerically(">=", 0))
+			Expect(localEnableIdx).To(BeNumerically(">=", 0))
+			Expect(keepalivedIdx).To(BeNumerically(">", vipCmdIdx))
 		})
 	})
 })

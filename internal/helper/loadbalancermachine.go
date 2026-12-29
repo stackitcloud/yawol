@@ -286,6 +286,7 @@ func GenerateUserData(
 	kubeconfigBase64 := base64.StdEncoding.EncodeToString([]byte(kubeconfig))
 	keepalivedConfigBase64 := base64.StdEncoding.EncodeToString([]byte(generateKeepalivedConfig(vip)))
 	yawolletHealthCheckScriptBase64 := base64.StdEncoding.EncodeToString([]byte(generateYawolletHealthCheckScript(probeAddress)))
+	loopbackVIPScriptBase64 := base64.StdEncoding.EncodeToString([]byte(generateLoopbackVIPScript(vip)))
 
 	promtailConfig := "disabled"
 	promtailOpenRC := openRCDel
@@ -346,6 +347,11 @@ write_files:
   path: /etc/yawol/kubeconfig
   permissions: '0600'
 - encoding: b64
+  content: ` + loopbackVIPScriptBase64 + `
+  owner: root:root
+  path: /etc/local.d/yawol-vip.start
+  permissions: '0755'
+- encoding: b64
   content: ` + keepalivedConfigBase64 + `
   owner: root:root
   path: /etc/keepalived/keepalived.conf
@@ -369,10 +375,22 @@ runcmd:
   - [ /sbin/rc-update, ` + promtailOpenRC + `, promtail, default ]
   - [ /sbin/rc-service, sshd, ` + sshOpenRCState + ` ]
   - [ /sbin/rc-update, ` + sshOpenRC + `, sshd, default ]
+  - [ /etc/local.d/yawol-vip.start ]
+  - [ /sbin/rc-update, add, local, default ]
   - [ /sbin/rc-service, keepalived, restart ]
   - [ /sbin/rc-service, envoy, restart ]
   - [ /sbin/rc-service, yawollet, restart ]
 `, nil
+}
+
+func generateLoopbackVIPScript(vip string) string {
+	return `#!/bin/sh
+set -eu
+/sbin/sysctl -w net.ipv4.conf.all.arp_ignore=1 net.ipv4.conf.all.arp_announce=2
+if ! /sbin/ip addr show dev lo | grep -Fq "inet ` + vip + `/32"; then
+  /sbin/ip addr add ` + vip + `/32 dev lo scope host
+fi
+`
 }
 
 func generateChronyConfig(pools, servers []string) ([]byte, error) {

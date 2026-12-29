@@ -76,8 +76,13 @@ func ScaleDownOldLoadBalancerSets(
 	return nil
 }
 
+// KeepalivedMasterGracePeriod is the duration a LoadBalancerSet must hold the keepalived master
+// before old LoadBalancerSets are scaled down, allowing stale IaaS ARP/MAC entries to converge
+// while backup LoadBalancerMachines continue accepting traffic.
+const KeepalivedMasterGracePeriod = 5 * time.Minute
+
 // LBSetHasKeepalivedMaster returns true if one of the following conditions are met:
-// - if the keepalived condition on set is ready for more than 2 min
+// - if the keepalived condition on set is ready for more than 5 min
 // - keepalived condition is not ready for more than 10 min (to make sure this does not block updates)
 // - no keepalived condition is in lbs but lbs is older than 15 min (to make sure this does not block updates)
 // When `false` is returned, the second return parameter can be used to requeue again,
@@ -91,7 +96,7 @@ func LBSetHasKeepalivedMaster(set *yawolv1beta1.LoadBalancerSet) (bool, time.Dur
 			continue
 		}
 		if condition.Status == metav1.ConditionTrue {
-			considerTrueAfter = condition.LastTransitionTime.Add(2 * time.Minute)
+			considerTrueAfter = condition.LastTransitionTime.Add(KeepalivedMasterGracePeriod)
 			break
 		}
 		considerTrueAfter = condition.LastTransitionTime.Add(10 * time.Minute)

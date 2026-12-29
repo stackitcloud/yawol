@@ -158,3 +158,17 @@ List of metrics:
 | *-upstream_cx_rx_bytes_total     | bytes sent since start per port (lb -> client)     |
 | *-upstream_cx_tx_bytes_total     | bytes sent since start per port (client -> lb)     |
 | envoytcp-idle_timeout            | total idle tcp connections since start             |
+
+### Failover & Accepting Traffic on Backup LBMs
+
+During a `LoadBalancerMachine` roll, `keepalived` fails over the VIP from the old `MASTER` to a new `LoadBalancerMachine` and sends gratuitous ARPs (GARPs). If the underlying IaaS/SDN layer does not process GARPs immediately, traffic for the VIP may continue arriving at the demoted `BACKUP` machine for some time.
+
+To avoid dropping those packets after `keepalived` removes `<vip>/32` from `eth0`:
+
+1. **Loopback VIP (`ip addr add <vip>/32 dev lo scope host`):** Because Linux uses the weak host model for IPv4, IP addresses belong to the host rather than a specific interface. Keeping `<vip>/32` on `lo` keeps `local <vip>` in the kernel's `local` routing table even after `keepalived` removes `<vip>/32` from `eth0`, so packets arriving on `eth0` with `dst=<vip>` are still delivered to Envoy's socket (and replies leave `eth0` with `src=<vip>`). Using `scope host` prevents unbound outbound connections from the VM itself from selecting `<vip>` as their source IP.
+2. **ARP suppression (`net.ipv4.conf.all.arp_ignore=1`, `net.ipv4.conf.all.arp_announce=2`):**
+   - `arp_ignore=1` ensures `eth0` only replies to ARP requests if `<vip>` is configured on `eth0` itself — so the `MASTER` answers ARP normally while a `BACKUP` (which only has `<vip>` on `lo`) stays silent and does not interfere with the new `MASTER`.
+   - `arp_announce=2` ensures outgoing ARP requests on `eth0` always use `eth0`'s primary IP rather than `<vip>` from `lo`.
+3. **Extended grace period:** The `loadbalancer-controller` waits 5 minutes after the new `LoadBalancerSet` acquires the `keepalived` master before scaling down the old set.
+
+This configuration is applied via `cloud-init` (`/etc/local.d/yawol-vip.start`) rather than baked into the VM image.

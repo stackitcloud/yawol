@@ -12,15 +12,15 @@ import (
 var _ = Describe("LBSetHasKeepalivedMaster", func() {
 	It("should return true if everything is ok", func() {
 		set := &yawolv1beta1.LoadBalancerSet{}
-		setKeepalivedCond(set, metav1.ConditionTrue, time.Now().Add(-3*time.Minute))
+		setKeepalivedCond(set, metav1.ConditionTrue, time.Now().Add(-6*time.Minute))
 
 		ok, _ := LBSetHasKeepalivedMaster(set)
 		Expect(ok).To(BeTrue())
 	})
 
-	It("should return false if the condition is true for < 2 Minutes", func() {
+	It("should return false if the condition is true for < 5 Minutes", func() {
 		set := &yawolv1beta1.LoadBalancerSet{}
-		setKeepalivedCond(set, metav1.ConditionTrue, time.Now().Add(-1*time.Minute))
+		setKeepalivedCond(set, metav1.ConditionTrue, time.Now().Add(-4*time.Minute))
 
 		ok, req := LBSetHasKeepalivedMaster(set)
 		Expect(ok).To(BeFalse())
